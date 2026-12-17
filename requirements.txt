@@ -104,7 +104,9 @@ scikit-learn==1.5.2
 scipy==1.14.1
 seaborn==0.13.2
 Send2Trash==2.1.0
+shap==0.54.1
 six==1.17.0
+slicer==0.0.8
 soupsieve==2.9.2
 stack-data==0.6.3
 terminado==0.18.1
