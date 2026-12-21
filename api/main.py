@@ -1,10 +1,10 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from psycopg import Connection
 
 from api.db import get_conn, make_pool
-from api.schemas import SegmentStats, Summary
+from api.schemas import CustomerDetail, CustomerPage, SegmentStats, Summary
 
 
 @asynccontextmanager
@@ -50,6 +50,41 @@ WHERE m.model_version_id = (SELECT MAX(model_version_id) FROM model_versions)
 GROUP BY m.model_version_id, m.name, m.threshold
 """
 
+FILTERS = """
+WHERE p.model_version_id = (SELECT MAX(model_version_id) FROM model_versions)
+  AND (%(segment)s::text IS NULL OR p.segment = %(segment)s::text)
+  AND (%(flagged)s::boolean IS NULL OR p.flagged = %(flagged)s::boolean)
+"""
+
+COUNT_SQL = "SELECT COUNT(*) AS total FROM predictions p" + FILTERS
+
+CUSTOMERS_SQL = (
+    """
+SELECT c.customer_id, c.country, c.age, c.balance::float AS balance,
+       c.products_number, c.active_member, c.churned,
+       p.churn_score, p.flagged, p.segment
+FROM predictions p
+JOIN customers c USING (customer_id)
+"""
+    + FILTERS
+    + """
+ORDER BY p.churn_score DESC, c.customer_id
+LIMIT %(limit)s OFFSET %(offset)s
+"""
+)
+
+DETAIL_SQL = """
+SELECT c.customer_id, c.credit_score, c.country, c.gender, c.age, c.tenure,
+       c.balance::float AS balance, c.products_number, c.credit_card,
+       c.active_member, c.estimated_salary::float AS estimated_salary,
+       c.churned, c.split,
+       p.churn_score, p.flagged, p.segment, p.explanation
+FROM predictions p
+JOIN customers c USING (customer_id)
+WHERE c.customer_id = %s
+  AND p.model_version_id = (SELECT MAX(model_version_id) FROM model_versions)
+"""
+
 
 @app.get("/health")
 def health(request: Request):
@@ -71,4 +106,26 @@ def summary(conn: Connection = Depends(get_conn)):
     row = conn.execute(SUMMARY_SQL).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="no predictions found")
+    return row
+
+
+@app.get("/customers", response_model=CustomerPage)
+def customers(
+    segment: str | None = None,
+    flagged: bool | None = None,
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    conn: Connection = Depends(get_conn),
+):
+    params = {"segment": segment, "flagged": flagged, "limit": limit, "offset": offset}
+    total = conn.execute(COUNT_SQL, params).fetchone()["total"]
+    items = conn.execute(CUSTOMERS_SQL, params).fetchall()
+    return {"total": total, "limit": limit, "offset": offset, "items": items}
+
+
+@app.get("/customers/{customer_id}", response_model=CustomerDetail)
+def customer_detail(customer_id: int, conn: Connection = Depends(get_conn)):
+    row = conn.execute(DETAIL_SQL, (customer_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="no prediction for this customer")
     return row
