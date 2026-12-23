@@ -1,16 +1,25 @@
 from contextlib import asynccontextmanager
 
+import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from psycopg import Connection
 
 from api.db import get_conn, make_pool
-from api.schemas import CustomerDetail, CustomerPage, SegmentStats, Summary
-
+from api.schemas import (
+    CustomerDetail,
+    CustomerInput,
+    CustomerPage,
+    PredictionResult,
+    SegmentStats,
+    Summary,
+)
+from api.scoring import Scorer
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.pool = make_pool()
     app.state.pool.open(wait=True, timeout=10)
+    app.state.scorer = Scorer()
     yield
     app.state.pool.close()
 
@@ -129,3 +138,8 @@ def customer_detail(customer_id: int, conn: Connection = Depends(get_conn)):
     if row is None:
         raise HTTPException(status_code=404, detail="no prediction for this customer")
     return row
+
+@app.post("/predict", response_model=PredictionResult)
+def predict(customer: CustomerInput, request: Request):
+    raw = pd.DataFrame([customer.model_dump()])
+    return request.app.state.scorer.score(raw)[0]

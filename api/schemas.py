@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class SegmentStats(BaseModel):
@@ -60,4 +62,26 @@ class CustomerDetail(CustomerRow):
     credit_card: bool
     estimated_salary: float
     split: str
+    explanation: Explanation
+
+class CustomerInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    credit_score: int = Field(ge=300, le=900)
+    country: Literal["France", "Germany", "Spain"]
+    gender: Literal["Female", "Male"]
+    age: int = Field(ge=18, le=100)
+    tenure: int = Field(ge=0, le=50)
+    balance: float = Field(ge=0)
+    products_number: int = Field(ge=1, le=4)
+    credit_card: bool
+    active_member: bool
+    estimated_salary: float = Field(ge=0)
+
+
+class PredictionResult(BaseModel):
+    churn_score: float
+    flagged: bool
+    threshold: float
+    segment: str
     explanation: Explanation

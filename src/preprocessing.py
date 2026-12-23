@@ -39,3 +39,30 @@ def save_processed_data(X_train, X_test, y_train, y_test, output_dir='../data'):
 def drop_weak_features(df: pd.DataFrame) -> pd.DataFrame:
     """Drop features consistently shown as weak/noise across EDA, permutation importance, and XGBoost importance."""
     return df.drop(columns=['estimated_salary', 'credit_score', 'tenure', 'credit_card'])
+
+FEATURE_COLUMNS = [
+    "credit_score", "age", "tenure", "balance", "products_number",
+    "credit_card", "active_member", "estimated_salary", "has_zero_balance",
+    "country_Germany", "country_Spain", "gender_Male",
+]
+KNOWN_COUNTRIES = {"France", "Germany", "Spain"}
+KNOWN_GENDERS = {"Female", "Male"}
+
+
+def build_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Build the 12 model features from raw customer columns.
+
+    Uses explicit comparisons, so one row or 10,000 rows give identical columns.
+    """
+    bad_countries = set(df["country"]) - KNOWN_COUNTRIES
+    bad_genders = set(df["gender"]) - KNOWN_GENDERS
+    if bad_countries or bad_genders:
+        raise ValueError(f"unknown values: countries={bad_countries}, genders={bad_genders}")
+
+    out = df[["credit_score", "age", "tenure", "balance", "products_number",
+              "credit_card", "active_member", "estimated_salary"]].copy()
+    out["has_zero_balance"] = df["balance"] == 0
+    out["country_Germany"] = df["country"] == "Germany"
+    out["country_Spain"] = df["country"] == "Spain"
+    out["gender_Male"] = df["gender"] == "Male"
+    return out[FEATURE_COLUMNS]
