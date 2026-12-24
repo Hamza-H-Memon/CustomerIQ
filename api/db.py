@@ -11,13 +11,14 @@ load_dotenv(ROOT / ".env")
 
 
 def make_pool() -> ConnectionPool:
+    # The API only reads data, so it connects as the read-only role.
     return ConnectionPool(
         kwargs={
             "host": os.environ["DB_HOST"],
             "port": os.environ["DB_PORT"],
             "dbname": os.environ["DB_NAME"],
-            "user": os.environ["DB_USER"],
-            "password": os.environ["DB_PASSWORD"],
+            "user": os.environ["API_DB_USER"],
+            "password": os.environ["API_DB_PASSWORD"],
             "row_factory": dict_row,
         },
         min_size=1,
