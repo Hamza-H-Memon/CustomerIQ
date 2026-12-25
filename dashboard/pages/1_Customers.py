@@ -42,7 +42,7 @@ if rows.empty:
     st.stop()
 
 shown = rows.assign(churn_score=rows["churn_score"].round(2), balance=rows["balance"].round(0))
-st.dataframe(shown, hide_index=True, use_container_width=True)
+st.dataframe(shown, hide_index=True, width="stretch")
 
 st.divider()
 selected = st.selectbox("Open a customer", rows["customer_id"])
@@ -100,7 +100,7 @@ chart = (
     )
 )
 right.write("**Why this score?**")
-right.altair_chart(chart, use_container_width=True)
+right.altair_chart(chart, width="stretch")
 right.caption(
     f"Starts at the model's baseline of {expl['base_value']:.2f}; "
     f"the contributions add up to the score of {detail['churn_score']:.2f}."

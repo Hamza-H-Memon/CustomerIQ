@@ -29,5 +29,5 @@ display = segments.assign(
 ).rename(columns={"churn_rate": "churn rate %", "avg_score": "avg score"})
 
 left, right = st.columns(2)
-left.dataframe(display, hide_index=True, use_container_width=True)
+left.dataframe(display, hide_index=True, width="stretch")
 right.bar_chart(display.set_index("segment")["churn rate %"])
